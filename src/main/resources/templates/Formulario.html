@@ -217,6 +217,7 @@
         }
     });
     });
+    const apiBase = "http://localhost:8080/catalogo";
     $(document).ready(function(){
         $("#ddlPais").change(function(){
             var idPais = $("#ddlPais").val();
@@ -224,7 +225,8 @@
             if(idPais != 0){
                 $.ajax({
                     type: 'GET',
-                    url: '/usuario/estados/' + idPais,
+                    url: apiBase + "/estado/getbyidpais",
+                    data: {idPais: idPais},
                     success: function(response){
                         $("#ddlEstado").empty();
                         $("#ddlEstado").append('<option value=0 selected>Selecciona un estado</option>');
@@ -251,85 +253,80 @@
         });
         
     });
-    $(document).ready(function(){
+    $(document).ready(function () {
+        $("#ddlEstado").change(function () {
+            var idEstado = $(this).val();
 
-    $("#ddlEstado").change(function(){
+            $("#ddlMunicipio").empty().append('<option value="0">Selecciona un municipio</option>');
+            $("#ddlColonia").empty().append('<option value="0">Selecciona una colonia</option>');
+            $("#ddlCodigoPostal").empty().append('<option value="0">Selecciona un código postal</option>');
 
-        var idEstado = $(this).val();
-
-        $("#ddlMunicipio").empty().append('<option value="0">Selecciona un municipio</option>');
-        $("#ddlColonia").empty().append('<option value="0">Selecciona una colonia</option>');
-
-        if(idEstado != 0){
-
-            $.ajax({
-                type: "GET",
-                url: "/usuario/municipios/" + idEstado,
-                success: function(response){
-
-                    console.log(response.objects); 
-
-                    $.each(response.objects, function(i, municipio){
-
-                        $("#ddlMunicipio").append(
-                            '<option value="' + municipio.idMunicipio + '">' 
-                            + municipio.Nombre + 
-                            '</option>'
-                        );
-                    });
-                },
-                error: function(){
-                    alert("Error al cargar municipios");
-                }
-            });
-        }
+            if (idEstado != 0) {
+                $.ajax({
+                    type: "GET",
+                    url: apiBase + "/municipio/getbyidestado",
+                    data: { idEstado: idEstado },
+                    success: function (response) {
+                        $.each(response.objects, function (i, municipio) {
+                            $("#ddlMunicipio").append(
+                                '<option value="' + municipio.idMunicipio + '">' +
+                                (municipio.nombre ?? municipio.Nombre) +
+                                '</option>'
+                            );
+                        });
+                    },
+                    error: function () {
+                        alert("Error al cargar municipios");
+                    }
+                });
+            }
+        });
     });
+    $(document).ready(function () {
+        $("#ddlMunicipio").change(function () {
+            var idMunicipio = $(this).val();
 
+            $("#ddlColonia").empty().append('<option value="0">Selecciona una colonia</option>');
+            $("#ddlCodigoPostal").empty().append('<option value="0">Selecciona un código postal</option>');
+
+            if (idMunicipio != 0) {
+                $.ajax({
+                    type: "GET",
+                    url: apiBase + "/colonia/getbyidmunicipio",
+                    data: { idMunicipio: idMunicipio },
+                    success: function (response) {
+                        $.each(response.objects, function (i, colonia) {
+                            const nombre = colonia.nombre ?? colonia.Nombre;
+                            const cp = colonia.codigoPostal ?? colonia.CodigoPostal ?? "";
+
+                            $("#ddlColonia").append(
+                                '<option value="' + colonia.idColonia + '" data-cp="' + cp + '">' +
+                                nombre +
+                                '</option>'
+                            );
+                        });
+                    },
+                    error: function () {
+                        alert("Error al cargar colonias");
+                    }
+                });
+            }
+        });
     });
-    $(document).ready(function(){
-
-    $("#ddlMunicipio").change(function(){
-
-        var idMunicipio = $(this).val();
-        
-        $("#ddlColonia").empty().append('<option value="0">Selecciona una colonia</option>');
-
-        if(idMunicipio != 0){
-
-            $.ajax({
-                type: "GET",
-                url: "/usuario/colonias/" + idMunicipio,
-                success: function(response){
-                    $.each(response.objects, function(i, colonia){
-                        $("#ddlColonia").append(
-                            '<option value="' + colonia.idColonia + '" data-cp="' + colonia.CodigoPostal + '">' 
-                            + colonia.Nombre + 
-                            '</option>'
-                        );
-                    });
-                },
-                error: function(){
-                    alert("Error al cargar colonias");
-                }
-            });
-        }
-    });
-    });
-    $("#ddlColonia").change(function() {
+    $("#ddlColonia").change(function () {
     var idColonia = $(this).val();
-    
-    var cp = $(this).find(':selected').data('cp');
-    
+    var cp = $(this).find(":selected").data("cp");
+
     $("#ddlCodigoPostal").empty();
 
-    if(idColonia != "0" && cp != undefined) {
+    if (idColonia != "0" && cp !== undefined && cp !== "") {
         $("#ddlCodigoPostal").append('<option value="' + cp + '">' + cp + '</option>');
         $("#ddlCodigoPostal").prop("disabled", false);
     } else {
         $("#ddlCodigoPostal").append('<option value="0">CP</option>');
         $("#ddlCodigoPostal").prop("disabled", true);
     }
-    }); 
+});
     function SoloLetraNombre(input, event){
         var valorCompleto = $(input).val() + event.key
         console.log(valorCompleto)

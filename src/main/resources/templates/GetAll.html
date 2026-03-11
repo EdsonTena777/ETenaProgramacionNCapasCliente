@@ -21,17 +21,20 @@
     </div>
         </div>
         <div class="container mt-4">
-            <form th:action="@{/buscar}" method="post" class="row g-3">
+            <form th:action="@{/buscar}" method="get" class="row g-3">
                 <div class="col-md-3">
                     <input type="text" name="nombre" class="form-control" placeholder="Nombre...">
                 </div>
                 <div class="col-md-3">
                     <input type="text" name="apellidoPaterno" class="form-control" placeholder="Apellido Paterno...">
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-2">
+                    <input type="text" name="apellidoMaterno" class="form-control" placeholder="Apellido Materno...">
+                </div>
+                <div class="col-md-2">
                     <input type="text" name="rol" class="form-control" placeholder="Rol (Ej: Admin)">
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-2">
                     <button type="submit" class="btn btn-primary w-100">Buscar</button>
                 </div>
             </form>
@@ -127,12 +130,13 @@
             }).then((result) => {
                 if (result.isConfirmed) {
                     $.ajax({
-                        type: "POST",
+                        type: "DELETE",
                         url: "/usuario/delete",
-                        data: { idUsuario: idUsuario }, 
+                        contentType: "application/json", 
+                        data: JSON.stringify({ idUsuario: idUsuario }),
                         success: function(respuesta) {
-                            if (respuesta.correct) {
-                                Swal.fire({
+                            console.log(respuesta);
+                            if (respuesta && (respuesta.correct === true || respuesta.correct === "true")) {                                Swal.fire({
                                     title: "¡Eliminado!",
                                     text: "Tu usuario ha sido eliminado con éxito.",
                                     icon: "success",
@@ -145,39 +149,58 @@
                                 Swal.fire("Error", respuesta.errorMessage, "error");
                             }
                         },
-                        error: function() {
-                            Swal.fire("Error", "No se pudo conectar con el servidor", "error");
+                        error: function(xhr) {
+                            console.log("ERROR DELETE:", xhr);
+                            console.log("STATUS:", xhr.status);
+                            console.log("RESPONSE:", xhr.responseText);
+
+                            let mensaje = "No se pudo conectar con el servidor";
+
+                            if (xhr.responseJSON && xhr.responseJSON.errorMessage) {
+                                mensaje = xhr.responseJSON.errorMessage;
+                            }
+
+                            Swal.fire("Error", mensaje, "error");
                         }
                     });
                 }
             });
         }
 
-        $(document).on("change", ".swStatus", function () {
-          const sw = this;
-          const idUsuario = $(sw).data("id");
-          const status = sw.checked ? 1 : 0;
+    $(document).on("change", ".swStatus", function () {
+    const sw = this;
+    const idUsuario = $(sw).data("id");
+    const status = sw.checked ? 1 : 0;
 
-          $.post("/usuario/status", { idUsuario, status })
-            .done(resp => {
-                if (!resp.correct) {
-                    Swal.fire("Error", resp.errorMessage || "No se pudo actualizar.", "error");
-                    sw.checked = !sw.checked; 
-                } else{
-                    Swal.fire({
-                        icon: "success",
-                        title: "Estatus actualizado",
-                        text: "El estatus fue correctamente actualizado",
-                        timer: 1220,
-                        showConfirmButton: false
-                    });
-                }
-            })
-            .fail(() => {
-              Swal.fire("Error", "No se pudo conectar con el servidor.", "error");
-              sw.checked = !sw.checked; 
-            });
-        });
+    $.ajax({
+        url: "http://localhost:8080/api/usuario/updateStatus/" + idUsuario + "?status=" + status,
+        type: "PUT",
+        success: function (resp) {
+            if (!resp.correct) {
+                Swal.fire("Error", resp.errorMessage || "No se pudo actualizar.", "error");
+                sw.checked = !sw.checked;
+            } else {
+                Swal.fire({
+                    icon: "success",
+                    title: "Estatus actualizado",
+                    text: "El estatus fue correctamente actualizado",
+                    timer: 1220,
+                    showConfirmButton: false
+                });
+            }
+        },
+        error: function (xhr) {
+            let mensaje = "No se pudo conectar con el servidor.";
+
+            if (xhr.responseJSON && xhr.responseJSON.errorMessage) {
+                mensaje = xhr.responseJSON.errorMessage;
+            }
+
+            Swal.fire("Error", mensaje, "error");
+            sw.checked = !sw.checked;
+        }
+    });
+});
 
     </script>
 </html>

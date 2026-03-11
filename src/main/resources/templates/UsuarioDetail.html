@@ -412,8 +412,8 @@
         let idUsuario = [[${usuario.idUsuario}]];
 
         $.ajax({
-            url: '/usuario/updateImagen',
-            type: 'POST',
+            url: "http://localhost:8080/api/usuario/updateImagen/" + idUsuario,
+            type: 'PUT',
             contentType: 'application/json',
             data: JSON.stringify({
                 idUsuario: idUsuario,
@@ -429,45 +429,56 @@
         });
     });
     $(document).on('click', '#btnGuardarCambios', function () {
+    let idUsuario = parseInt($("#IdUsuario").val(), 10); 
+    let sexoSeleccionado = $("input[name='Sexo']:checked").val();
+    let idRol = parseInt($("#IdRol").val(), 10);
 
-        let sexoSeleccionado = $("input[name='Sexo']:checked").val();
+    const payload = {
+        idUsuario: [[${usuario.idUsuario}]],
+        Username: $("#Username").val()?.trim(),
+        Nombre: $("#Nombre").val()?.trim(),
+        ApellidoPaterno: $("#ApellidoPaterno").val()?.trim(),
+        ApellidoMaterno: $("#ApellidoMaterno").val()?.trim(),
+        Email: $("#Email").val()?.trim(),
+        Sexo: sexoSeleccionado,
+        Telefono: $("#Telefono").val()?.trim(),
+        Celular: $("#Celular").val()?.trim(),
+        CURP: $("#CURP").val()?.trim(),
+        FechaNacimiento: $("#FechaNacimientoUsuario").val(), // Formato yyyy-mm-dd
+        Roles: {
+            idRol: idRol
+        }
+    };
 
-        let usuario = {
-            idUsuario: [[${usuario.idUsuario}]],
-            username: $("#Username").val(),
-            nombre: $("#Nombre").val(),
-            apellidoPaterno: $("#ApellidoPaterno").val(),
-            apellidoMaterno: $("#ApellidoMaterno").val(),
-            email: $("#Email").val(),
-            sexo: sexoSeleccionado,
-            telefono: $("#Telefono").val(),
-            celular: $("#Celular").val(),
-            curp: $("#CURP").val(),
-            fechaNacimiento: $("#FechaNacimientoUsuario").val(),
-            roles: {
-                idRol: $("#IdRol").val()
-            }
-        };
+    console.log("PAYLOAD USUARIO UPDATE:", payload);
 
-        $.ajax({
-            url: '/usuario/update',
-            type: 'POST',
-            contentType: 'application/json',
-            data: JSON.stringify(usuario),
-            success: function (response) {
+    $.ajax({
+        url: '/usuario/update',
+        type: 'PUT',
+        contentType: 'application/json; charset=utf-8',
+        dataType: 'json',
+        data: JSON.stringify(payload),
+        success: function (response) {
+            if (response && (response.correct || response.idUsuario > 0)) {
                 Swal.fire({
                     title: "Usuario actualizado",
-                    icon: "success"
+                    icon: "success",
+                    timer: 1500,
+                    showConfirmButton: false
                 }).then(() => {
                     location.reload();
                 });
-            },
-            error: function () {
-                Swal.fire("Error al actualizar");
+            } else {
+                Swal.fire("Error", response.errorMessage || "No se pudo actualizar", "error");
             }
-        });
-
+        },
+        error: function (xhr) {
+            console.error("ERROR UPDATE USUARIO:", xhr);
+            Swal.fire("Error", "Error de comunicación con el servidor", "error");
+        }
     });
+});
+
     
     function ConfirmarDelete(idDireccion) {
             Swal.fire({
@@ -481,9 +492,8 @@
             }).then((result) => {
                 if (result.isConfirmed) {
                     $.ajax({
-                        type: "GET",
+                        type: "DELETE",
                         url: `/direccion/delete/${idDireccion}`, 
-                        data: { idDireccion: idDireccion }, 
                         success: function(respuesta) {
                             console.log(respuesta);
                             if (respuesta.correct) {
@@ -541,15 +551,17 @@
     });
 });
 
+const apiBase = "http://localhost:8080/catalogo";
+
 function cargarPaises(idPaisSeleccionado, idEstado, idMunicipio, idColonia) {
 
-    $.get("/catalogo/pais/getall", function (response) {
+    $.get(apiBase + "/pais/getall", function (response) {
 
         let ddl = $("#ddlPais");
         ddl.empty();
 
         response.objects.forEach(p => {
-            ddl.append(`<option value="${p.idPais}">${p.Nombre}</option>`);
+            ddl.append(`<option value="${p.idPais}">${p.nombre ?? p.Nombre}</option>`);
         });
 
         ddl.val(idPaisSeleccionado);
@@ -557,15 +569,16 @@ function cargarPaises(idPaisSeleccionado, idEstado, idMunicipio, idColonia) {
         cargarEstados(idPaisSeleccionado, idEstado, idMunicipio, idColonia);
     });
 }
+
 function cargarEstados(idPais, idEstadoSeleccionado, idMunicipio, idColonia) {
 
-    $.get("/catalogo/estado/getbyidpais", { idPais: idPais }, function (response) {
+    $.get(apiBase + "/estado/getbyidpais", { idPais: idPais }, function (response) {
 
         let ddl = $("#ddlEstado");
         ddl.empty();
 
         response.objects.forEach(e => {
-            ddl.append(`<option value="${e.idEstado}">${e.Nombre}</option>`);
+            ddl.append(`<option value="${e.idEstado}">${e.nombre ?? e.Nombre}</option>`);
         });
 
         ddl.val(idEstadoSeleccionado);
@@ -573,15 +586,16 @@ function cargarEstados(idPais, idEstadoSeleccionado, idMunicipio, idColonia) {
         cargarMunicipios(idEstadoSeleccionado, idMunicipio, idColonia);
     });
 }
+
 function cargarMunicipios(idEstado, idMunicipioSeleccionado, idColonia) {
 
-    $.get("/catalogo/municipio/getbyidestado", { idEstado: idEstado }, function (response) {
+    $.get(apiBase + "/municipio/getbyidestado", { idEstado: idEstado }, function (response) {
 
         let ddl = $("#ddlMunicipio");
         ddl.empty();
 
         response.objects.forEach(m => {
-            ddl.append(`<option value="${m.idMunicipio}">${m.Nombre}</option>`);
+            ddl.append(`<option value="${m.idMunicipio}">${m.nombre ?? m.Nombre}</option>`);
         });
 
         ddl.val(idMunicipioSeleccionado);
@@ -589,28 +603,29 @@ function cargarMunicipios(idEstado, idMunicipioSeleccionado, idColonia) {
         cargarColonias(idMunicipioSeleccionado, idColonia);
     });
 }
+
 function cargarColonias(idMunicipio, idColoniaSeleccionada) {
 
-  $.get("/catalogo/colonia/getbyidmunicipio", { idMunicipio: idMunicipio }, function (response) {
+    $.get(apiBase + "/colonia/getbyidmunicipio", { idMunicipio: idMunicipio }, function (response) {
 
-    let ddl = $("#ddlColonia");
-    ddl.empty();
+        let ddl = $("#ddlColonia");
+        ddl.empty();
 
-    response.objects.forEach(c => {
-      const id = c.idColonia ?? c.IdColonia;
-      const nombre = c.nombre ?? c.Nombre;
-      const cp = c.codigoPostal ?? c.CodigoPostal ?? c.CP ?? "";
-      
-      ddl.append(`<option value="${id}" data-cp="${cp}">${nombre}</option>`);
+        response.objects.forEach(c => {
+            const id = c.idColonia ?? c.IdColonia;
+            const nombre = c.nombre ?? c.Nombre;
+            const cp = c.codigoPostal ?? c.CodigoPostal ?? c.CP ?? "";
+
+            ddl.append(`<option value="${id}" data-cp="${cp}">${nombre}</option>`);
+        });
+
+        ddl.val(idColoniaSeleccionada);
+
+        let cpSelected = $("#ddlColonia option:selected").data("cp") || "";
+        $("#CodigoPostal").val(cpSelected);
     });
-
-    ddl.val(idColoniaSeleccionada);
-
-    
-    let cpSelected = $("#ddlColonia option:selected").data("cp") || "";
-    $("#CodigoPostal").val(cpSelected);
-  });
 }
+
 $("#ddlPais").change(function () {
     cargarEstados($(this).val(), null, null, null);
 });
@@ -622,9 +637,10 @@ $("#ddlEstado").change(function () {
 $("#ddlMunicipio").change(function () {
     cargarColonias($(this).val(), null);
 });
+
 $("#ddlColonia").on("change", function () {
-  let cp = $("#ddlColonia option:selected").data("cp") || "";
-  $("#CodigoPostal").val(cp);
+    let cp = $("#ddlColonia option:selected").data("cp") || "";
+    $("#CodigoPostal").val(cp);
 });
 $(document).on("click", "#btnGuardarDireccion", function () {
 
@@ -663,7 +679,7 @@ $(document).on("click", "#btnGuardarDireccion", function () {
 
   $.ajax({
     url: "/direccion/update",
-    type: "POST",
+    type: "PUT",
     contentType: "application/json; charset=utf-8",
     dataType: "json",
     data: JSON.stringify(payload),
@@ -711,9 +727,9 @@ $(document).on("click", "#btnGuardarDireccion", function () {
     }
 
     function cargarPaisesAdd() {
-      $.get("/catalogo/pais/getall")
-        .done(function (response) {
-          console.log("PAISES RES:", response);
+        $.get(apiBase + "/pais/getall")
+            .done(function (response) {
+                console.log("PAISES RES:", response);
 
           const ddl = $("#ddlPaisAdd");
           resetSelect("#ddlPaisAdd", "Seleccione");
@@ -737,8 +753,7 @@ $(document).on("click", "#btnGuardarDireccion", function () {
       resetSelect("#ddlMunicipioAdd", "Seleccione");
       resetSelect("#ddlColoniaAdd", "Seleccione");
       $("#CodigoPostalAdd").val("");
-
-      $.get("/catalogo/estado/getbyidpais", { idPais: idPais })
+      $.get(apiBase + "/estado/getbyidpais", { idPais: idPais })
         .done(function (response) {
           console.log("ESTADOS RES:", response);
 
@@ -763,7 +778,7 @@ $(document).on("click", "#btnGuardarDireccion", function () {
       resetSelect("#ddlColoniaAdd", "Seleccione");
       $("#CodigoPostalAdd").val("");
 
-      $.get("/catalogo/municipio/getbyidestado", { idEstado: idEstado })
+      $.get(apiBase + "/municipio/getbyidestado", { idEstado: idEstado })
         .done(function (response) {
           console.log("MUNICIPIOS RES:", response);
 
@@ -787,7 +802,7 @@ $(document).on("click", "#btnGuardarDireccion", function () {
       resetSelect("#ddlColoniaAdd", "Seleccione");
       $("#CodigoPostalAdd").val("");
 
-      $.get("/catalogo/colonia/getbyidmunicipio", { idMunicipio: idMunicipio })
+      $.get(apiBase + "/colonia/getbyidmunicipio", { idMunicipio: idMunicipio })
         .done(function (response) {
           console.log("COLONIAS RES:", response);
 
@@ -877,7 +892,7 @@ $(document).on("click", "#btnGuardarDireccion", function () {
         if (result.isConfirmed) {
             console.log("payload", payload);
             $.ajax({
-                url: "/direccion/add",
+                url: '/direccion/add?idUsuario=' + idUsuario,
                 type: "POST",
                 contentType: "application/json; charset=utf-8",
                 dataType: "json",

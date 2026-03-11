@@ -10,6 +10,8 @@ import com.digis.com.ETenaProgramacionNCapasMaven.ML.Pais;
 import com.digis.com.ETenaProgramacionNCapasMaven.ML.Result;
 import com.digis.com.ETenaProgramacionNCapasMaven.ML.Rol;
 import com.digis.com.ETenaProgramacionNCapasMaven.ML.Usuario;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.digis.com.ETenaProgramacionNCapasMaven.Util.MultipartInputStreamFileResource;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import java.io.BufferedReader;
@@ -22,6 +24,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.Row;
@@ -29,24 +32,32 @@ import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.util.UriComponentsBuilder;
 
 @Controller
 @RequestMapping
@@ -69,12 +80,32 @@ public class UsuarioController {
         }
         return "GetAll";
     }
+    @GetMapping("/buscar")
+    public String buscar( @RequestParam(required = false) String nombre, @RequestParam(required = false) String apellidoPaterno, @RequestParam(required = false) String apellidoMaterno, @RequestParam(required = false) String rol, Model model) {
+        RestTemplate restTemplate = new RestTemplate();
+        String url = UriComponentsBuilder.fromUriString(rutaBase)
+            .path("/api/usuario/getAllDinamico")
+            .queryParam("nombre", nombre)
+            .queryParam("apellidoPaterno", apellidoPaterno)
+            .queryParam("apellidoMaterno", apellidoMaterno)
+            .queryParam("rol", rol)
+            .build().toUriString();
+        ResponseEntity<Result<Usuario>> response = restTemplate.exchange(
+            url,
+            HttpMethod.GET,
+            null,
+            new ParameterizedTypeReference<Result<Usuario>>() {}
+        );
+        model.addAttribute("usuarios", response.getBody().objects);
+        return "GetAll"; 
+    }
+    
     /*
     @PostMapping("/buscar") 
     public String buscar( @RequestParam(required = false) String nombre, @RequestParam(required = false) String apellidoPaterno, @RequestParam(required = false) String apellidoMaterno, @RequestParam(required = false) String rol, Model model) {
         //Result result = usuarioDAOImplementation.GetAllDinamico( nombre, apellidoPaterno, apellidoMaterno, rol);
         Result result = usuarioDAOJPAImplementation.GetAllDinamico(nombre, apellidoPaterno, apellidoMaterno, rol);
-        model.addAttribute("usuarios", result.objects); 
+        model.addAttribute("usuarios", result.objects); ) String nombre, @RequestParam(required = false) String apellidoPaterno, @RequestParam(required = false) String apellidoMaterno, @RequestParam(required = false) String rol, Model model) {
         return "GetAll"; // reutiliza la misma vista para mostrar resultados
     }
     */
@@ -128,47 +159,221 @@ public class UsuarioController {
 
         return "UsuarioDetail";
     }
-
-    /*
-    @GetMapping("/UsuarioDetail")
-        public String UsuarioDetail(@RequestParam int idUsuario,Model model){
-
-        
-        Result resultUsuario = usuarioDAOJPAImplementation.GetById(idUsuario);
-        Result resultRol = rolDAOImplementation.rolGetAll();
-        Result resultPaises = paisDAOImplementation.paisGetAll();
-        Result resultEstados = estadoDAOImplementation.estadoGetAll();
-        
-        Usuario usuario = (Usuario) resultUsuario.object;
-        
-
-        model.addAttribute("usuario", resultUsuario.object);
-        model.addAttribute("roles", resultRol.objects);
-        model.addAttribute("paises", resultPaises.objects);
-        model.addAttribute("estados", resultEstados.objects);
-
-        return "UsuarioDetail";
-    }
-        
     @GetMapping("/form")
     public String form(Model model){
+
         Usuario usuario = new Usuario();
         Direccion direccion = new Direccion();
+
         direccion.setColonia(new Colonia());
-        usuario.setRoles(new Rol()); 
+        usuario.setRoles(new Rol());
         usuario.setDirecciones(new ArrayList<>());
         usuario.getDirecciones().add(direccion);
-        
-        Result resultPaises = paisDAOImplementation.paisGetAll();
-        Result resultRoles = rolDAOImplementation.rolGetAll();
-        Result resultEstados = estadoDAOImplementation.estadoGetAll();
-        
-        model.addAttribute("estados", resultEstados.objects);
-        model.addAttribute("roles", resultRoles.objects);
+
+        RestTemplate restTemplate = new RestTemplate();
+
+        ResponseEntity<Result<Pais>> responsePaises = restTemplate.exchange(
+                rutaBase + "/catalogo/pais/getall",
+                HttpMethod.GET,
+                HttpEntity.EMPTY,
+                new ParameterizedTypeReference<Result<Pais>>() {}
+        );
+
+        ResponseEntity<Result<Rol>> responseRoles = restTemplate.exchange(
+                rutaBase + "/api/usuario/rolGetAll",
+                HttpMethod.GET,
+                HttpEntity.EMPTY,
+                new ParameterizedTypeReference<Result<Rol>>() {}
+        );
+
+        model.addAttribute("paises",
+                responsePaises.getStatusCode().is2xxSuccessful() && responsePaises.getBody() != null
+                        ? responsePaises.getBody().objects
+                        : new ArrayList<>());
+
+        model.addAttribute("roles",
+                responseRoles.getStatusCode().is2xxSuccessful() && responseRoles.getBody() != null
+                        ? responseRoles.getBody().objects
+                        : new ArrayList<>());
+
         model.addAttribute("usuario", usuario);
-        model.addAttribute("paises", resultPaises.objects);
+
         return "Formulario";
-    }   
+    }
+    @PostMapping("/form")
+    public String form(@Valid @ModelAttribute("usuario") Usuario usuario,
+                       BindingResult bindingResult,
+                       @RequestParam("imagenFile") MultipartFile imagenFile,
+                       Model model) {
+
+        if (bindingResult.hasErrors()) {
+
+            RestTemplate restTemplate = new RestTemplate();
+
+            ResponseEntity<Result<Pais>> responsePaises = restTemplate.exchange(
+                    "http://localhost:8080/catalogo/pais/getall",
+                    HttpMethod.GET,
+                    HttpEntity.EMPTY,
+                    new ParameterizedTypeReference<Result<Pais>>() {}
+            );
+
+            ResponseEntity<Result<Rol>> responseRoles = restTemplate.exchange(
+                    rutaBase + "/api/usuario/rolGetAll",
+                    HttpMethod.GET,
+                    HttpEntity.EMPTY,
+                    new ParameterizedTypeReference<Result<Rol>>() {}
+            );
+
+            model.addAttribute("paises",
+                    responsePaises.getStatusCode().is2xxSuccessful() && responsePaises.getBody() != null
+                            ? responsePaises.getBody().objects
+                            : new ArrayList<>());
+
+            model.addAttribute("roles",
+                    responseRoles.getStatusCode().is2xxSuccessful() && responseRoles.getBody() != null
+                            ? responseRoles.getBody().objects
+                            : new ArrayList<>());
+
+            if (usuario.getDirecciones() == null || usuario.getDirecciones().isEmpty()) {
+                Direccion direccion = new Direccion();
+                Colonia colonia = new Colonia();
+                Municipio municipio = new Municipio();
+                Estado estado = new Estado();
+
+                municipio.setEstado(estado);
+                colonia.setMunicipio(municipio);
+                direccion.setColonia(colonia);
+
+                usuario.setDirecciones(new ArrayList<>());
+                usuario.getDirecciones().add(direccion);
+            }
+
+            return "Formulario";
+        }
+
+        try {
+            RestTemplate restTemplate = new RestTemplate();
+            ObjectMapper objectMapper = new ObjectMapper();
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+
+            MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+
+            String usuarioJson = objectMapper.writeValueAsString(usuario);
+            body.add("datos", usuarioJson);
+
+            if (imagenFile != null && !imagenFile.isEmpty()) {
+                body.add("imagen", new MultipartInputStreamFileResource(
+                        imagenFile.getInputStream(),
+                        imagenFile.getOriginalFilename()
+                ));
+            }
+
+            HttpEntity<MultiValueMap<String, Object>> requestEntity =
+                    new HttpEntity<>(body, headers);
+
+            ResponseEntity<Result<Usuario>> responseEntity = restTemplate.exchange(
+                    "http://localhost:8080/api/usuario",
+                    HttpMethod.POST,
+                    requestEntity,
+                    new ParameterizedTypeReference<Result<Usuario>>() {}
+            );
+
+            if (responseEntity.getStatusCode().is2xxSuccessful() && responseEntity.getBody() != null) {
+                Result<Usuario> result = responseEntity.getBody();
+
+                if (result.correct) {
+                    return "redirect:/usuario";
+                } else {
+                    model.addAttribute("errorMessage", result.errorMessage);
+                }
+            } else {
+                model.addAttribute("errorMessage", "No se pudo guardar el usuario");
+            }
+
+        } catch (Exception ex) {
+            ex.printStackTrace();
+            model.addAttribute("errorMessage", ex.getMessage());
+        }
+
+        RestTemplate restTemplate = new RestTemplate();
+
+        ResponseEntity<Result<Pais>> responsePaises = restTemplate.exchange(
+                "http://localhost:8080/catalogo/pais/getall",
+                HttpMethod.GET,
+                HttpEntity.EMPTY,
+                new ParameterizedTypeReference<Result<Pais>>() {}
+        );
+
+        ResponseEntity<Result<Rol>> responseRoles = restTemplate.exchange(
+                rutaBase + "/api/usuario/rolGetAll",
+                HttpMethod.GET,
+                HttpEntity.EMPTY,
+                new ParameterizedTypeReference<Result<Rol>>() {}
+        );
+
+        model.addAttribute("paises",
+                responsePaises.getStatusCode().is2xxSuccessful() && responsePaises.getBody() != null
+                        ? responsePaises.getBody().objects
+                        : new ArrayList<>());
+
+        model.addAttribute("roles",
+                responseRoles.getStatusCode().is2xxSuccessful() && responseRoles.getBody() != null
+                        ? responseRoles.getBody().objects
+                        : new ArrayList<>());
+
+        return "Formulario";
+    }
+    @DeleteMapping("/usuario/delete")
+    @ResponseBody
+    public Result<Usuario> delete(@RequestBody Usuario usuario){
+        try {
+            RestTemplate restTemplate = new RestTemplate();
+
+            ResponseEntity<Result<Usuario>> responseEntity = restTemplate.exchange(
+                    rutaBase + "/api/usuario/" + usuario.getIdUsuario(),
+                    HttpMethod.DELETE,
+                    HttpEntity.EMPTY,
+                    new ParameterizedTypeReference<Result<Usuario>>() {}
+            );
+
+            if(responseEntity.getStatusCode().is2xxSuccessful() && responseEntity.getBody() != null){
+                return responseEntity.getBody();
+            }
+
+        } catch (Exception ex) {
+            ex.printStackTrace();
+        }
+
+        Result<Usuario> result = new Result<>();
+        result.correct = false;
+        result.errorMessage = "No se pudo eliminar el usuario.";
+        result.ex = null;
+        return result;
+    }
+    @PutMapping("/usuario/update")
+    @ResponseBody
+    public Result<Usuario> update (@RequestBody Usuario usuario){
+        RestTemplate restTemplate = new RestTemplate();
+        
+        HttpHeaders httpHeaders = new HttpHeaders();
+        httpHeaders.setContentType(MediaType.APPLICATION_JSON);
+        
+        HttpEntity<Usuario> requestEntity = new HttpEntity<>(usuario, httpHeaders);
+        
+        ResponseEntity<Result<Usuario>> responseEntity = restTemplate.exchange(rutaBase + "/api/usuario/" + usuario.getIdUsuario(),
+                HttpMethod.PUT,
+                requestEntity,
+                new ParameterizedTypeReference<Result<Usuario>>(){}
+        );
+        if(responseEntity.getStatusCode().value() == 200){
+            return responseEntity.getBody();
+        }
+    return null;    
+    }
+    /*
+  
     @PostMapping("/form")
     public String form(@Valid @ModelAttribute("usuario") Usuario usuario, BindingResult bindingResult, @RequestParam("imagenFile") MultipartFile imagenFile, Model model){
         if(bindingResult.hasErrors()){

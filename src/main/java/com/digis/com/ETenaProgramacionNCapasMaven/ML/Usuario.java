@@ -22,6 +22,7 @@ public class Usuario {
     private String ApellidoMaterno;
     private String Email;
     private String Password;
+    @DateTimeFormat(pattern = "yyyy-MM-dd")
     private Date FechaNacimiento;
     private String Sexo;
     private String Telefono;
