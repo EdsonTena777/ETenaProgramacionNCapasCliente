@@ -112,6 +112,7 @@
                                             <h5 class="modal-title" id="exampleModalLabel">Editar información</h5>
                                         </div>
                                         <div class="modal-body text-center">
+                                            <input type="hidden" id="IdUsuario" th:value="${usuario.idUsuario}">
                                             <div class="row mb-4">
                                                 <div class="col-md-4">
                                                     <label class="form-label">Nombre</label>
@@ -402,58 +403,72 @@
 
     $(document).on('click', '#btnActualizarImagen', function () {
 
-        console.log(base64Temporal);
+    console.log(base64Temporal);
 
-        if (base64Temporal === "") {
-            Swal.fire("Selecciona una imagen primero");
-            return;
-        }
+    if (base64Temporal === "") {
+        Swal.fire("Selecciona una imagen primero");
+        return;
+    }
 
-        let idUsuario = [[${usuario.idUsuario}]];
+    let idUsuario = [[${usuario.idUsuario}]];
 
-        $.ajax({
-            url: "http://localhost:8080/api/usuario/updateImagen/" + idUsuario,
-            type: 'PUT',
-            contentType: 'application/json',
-            data: JSON.stringify({
-                idUsuario: idUsuario,
-                imagen: base64Temporal
-            }),
-            success: function () {
+    $.ajax({
+        url: "/usuario/updateImagen/" + idUsuario,
+        type: 'PUT',
+        contentType: 'application/json',
+        dataType: 'json',
+        data: JSON.stringify({
+            imagen: base64Temporal
+        }),
+        success: function (response) {
+            if (response && response.correct) {
                 Swal.fire("Imagen actualizada", "", "success")
-                .then(() => location.reload());
-            },
-            error: function () {
-                Swal.fire("Error AJAX");
+                    .then(() => location.reload());
+            } else {
+                Swal.fire("Error", response.errorMessage || "No se pudo actualizar la imagen", "error");
             }
-        });
+        },
+        error: function (xhr) {
+            console.error("ERROR UPDATE IMAGEN:", xhr);
+            Swal.fire("Error", "Error AJAX", "error");
+        }
     });
-    $(document).on('click', '#btnGuardarCambios', function () {
-    let idUsuario = parseInt($("#IdUsuario").val(), 10); 
-    let sexoSeleccionado = $("input[name='Sexo']:checked").val();
-    let idRol = parseInt($("#IdRol").val(), 10);
+});
+$(document).on('click', '#btnGuardarCambios', function () {
+    let idUsuario = parseInt($("#IdUsuario").val(), 10);
+
+    const username = $("#Username").val();
+    const nombre = $("#Nombre").val();
+    const apellidoPaterno = $("#ApellidoPaterno").val();
+    const apellidoMaterno = $("#ApellidoMaterno").val();
+    const email = $("#Email").val();
+    const password = $("#Password").val();
+    const fechaNacimiento = $("#FechaNacimientoUsuario").val();
+    const sexoSeleccionado = $("input[name='Sexo']:checked").val();
+    const telefono = $("#Telefono").val();
+    const celular = $("#Celular").val();
+    const curp = $("#CURP").val();
+    const idRol = parseInt($("#IdRol").val(), 10);
 
     const payload = {
-        idUsuario: [[${usuario.idUsuario}]],
-        Username: $("#Username").val()?.trim(),
-        Nombre: $("#Nombre").val()?.trim(),
-        ApellidoPaterno: $("#ApellidoPaterno").val()?.trim(),
-        ApellidoMaterno: $("#ApellidoMaterno").val()?.trim(),
-        Email: $("#Email").val()?.trim(),
-        Sexo: sexoSeleccionado,
-        Telefono: $("#Telefono").val()?.trim(),
-        Celular: $("#Celular").val()?.trim(),
-        CURP: $("#CURP").val()?.trim(),
-        FechaNacimiento: $("#FechaNacimientoUsuario").val(), // Formato yyyy-mm-dd
-        Roles: {
-            idRol: idRol
-        }
+        username: username,
+        nombre: nombre,
+        apellidoPaterno: apellidoPaterno,
+        apellidoMaterno: apellidoMaterno,
+        email: email,
+        password: password,
+        fechaNacimiento: fechaNacimiento,
+        sexo: sexoSeleccionado,
+        telefono: telefono,
+        celular: celular,
+        curp: curp,
+        idRol: idRol
     };
 
     console.log("PAYLOAD USUARIO UPDATE:", payload);
 
     $.ajax({
-        url: '/usuario/update',
+        url: "/usuario/update/" + idUsuario,
         type: 'PUT',
         contentType: 'application/json; charset=utf-8',
         dataType: 'json',
@@ -478,7 +493,7 @@
         }
     });
 });
-
+    
     
     function ConfirmarDelete(idDireccion) {
             Swal.fire({
@@ -666,19 +681,16 @@ $(document).on("click", "#btnGuardarDireccion", function () {
   }
 
   const payload = {
-    idDireccion: idDireccion,
-    Calle: calle,
-    NumeroExterior: numeroExterior,
-    NumeroInterior: numeroInterior,
-    Colonia: {
-      idColonia: idColonia
-    }
-  };
+    calle: calle,
+    numeroExterior: numeroExterior,
+    numeroInterior: numeroInterior,
+    idColonia: idColonia
+};
 
   console.log("PAYLOAD UPDATE:", payload);
 
   $.ajax({
-    url: "/direccion/update",
+    url: "/direccion/update/" + idDireccion,
     type: "PUT",
     contentType: "application/json; charset=utf-8",
     dataType: "json",

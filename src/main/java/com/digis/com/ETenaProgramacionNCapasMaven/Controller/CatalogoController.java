@@ -24,7 +24,7 @@
 //@RequestMapping("/catalogo")
 //public class CatalogoController {
 //    
-//    private static String rutaBase = "http://localhost:8080";
+//    private static String rutaBase = "http://192.167.1.33:8080";
 //
 //    @GetMapping("/pais/getall")
 //    public Result<Pais> paisGetAll() {
@@ -86,6 +86,7 @@
 //                HttpMethod.GET,
 //                HttpEntity.EMPTY,
 //                new ParameterizedTypeReference<Result<Colonia>>(){});
+//        return null;
 //    }
 //}
 //

@@ -167,13 +167,13 @@
             });
         }
 
-    $(document).on("change", ".swStatus", function () {
+ $(document).on("change", ".swStatus", function () {
     const sw = this;
     const idUsuario = $(sw).data("id");
     const status = sw.checked ? 1 : 0;
 
     $.ajax({
-        url: "http://localhost:8080/api/usuario/updateStatus/" + idUsuario + "?status=" + status,
+        url: "/usuario/updateStatus/" + idUsuario + "?status=" + status,
         type: "PUT",
         success: function (resp) {
             if (!resp.correct) {

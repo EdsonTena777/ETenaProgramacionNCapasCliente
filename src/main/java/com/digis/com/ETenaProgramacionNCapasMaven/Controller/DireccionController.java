@@ -4,6 +4,8 @@ package com.digis.com.ETenaProgramacionNCapasMaven.Controller;
 
 import com.digis.com.ETenaProgramacionNCapasMaven.ML.Direccion;
 import com.digis.com.ETenaProgramacionNCapasMaven.ML.Result;
+import jakarta.servlet.http.HttpSession;
+import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpEntity;
@@ -32,29 +34,62 @@ public class DireccionController {
     private static String rutaBase = "http://localhost:8080";
     
     @GetMapping("/getbyid/{idDireccion}")
-    public String getById(@PathVariable int idDireccion, Model model) {
+    public String getById(@PathVariable int idDireccion,
+                          HttpSession session,
+                          Model model) {
 
-        RestTemplate restTemplate = new RestTemplate();
-        ResponseEntity<Direccion> responseEntity = restTemplate.exchange(rutaBase + "/api/usuario/" +idDireccion,
-                HttpMethod.GET,
-                HttpEntity.EMPTY,
-                new ParameterizedTypeReference<Direccion>(){},
-                idDireccion);
-        if(responseEntity.getStatusCode().value() == 200){
-            Direccion direccion = responseEntity.getBody();
-            model.addAttribute("direccion", direccion);
+        String token = (String) session.getAttribute("jwt_token");
+
+        if (token == null || token.isEmpty()) {
+            return "redirect:/login";
         }
-        return "DireccionGetById";
-    }    
+
+        try {
+            RestTemplate restTemplate = new RestTemplate();
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setBearerAuth(token);
+            headers.setContentType(MediaType.APPLICATION_JSON);
+
+            HttpEntity<String> entity = new HttpEntity<>(headers);
+
+            ResponseEntity<Direccion> responseEntity = restTemplate.exchange(
+                    rutaBase + "/api/direccion/" + idDireccion,
+                    HttpMethod.GET,
+                    entity,
+                    new ParameterizedTypeReference<Direccion>() {}
+            );
+
+            if (responseEntity.getStatusCode().is2xxSuccessful() && responseEntity.getBody() != null) {
+                Direccion direccion = responseEntity.getBody();
+                model.addAttribute("direccion", direccion);
+            }
+
+            return "DireccionGetById";
+
+        } catch (Exception ex) {
+            model.addAttribute("error", "No se pudo obtener la dirección: " + ex.getMessage());
+            return "DireccionGetById";
+        }
+    }
     
     @GetMapping("/getbyid")
     @ResponseBody
-    public Result<Direccion> getByIdAjax(@RequestParam int idDireccion) {
-        RestTemplate restTemplate = new RestTemplate();
+    public Result<Direccion> getByIdAjax(@RequestParam int idDireccion, HttpSession session) {
         
+        String token = (String) session.getAttribute("jwt_token");
+
+        if (token == null || token.isEmpty()) {
+        }
+        RestTemplate restTemplate = new RestTemplate();
+        HttpHeaders headers = new HttpHeaders();
+            headers.setBearerAuth(token);
+            headers.setContentType(MediaType.APPLICATION_JSON);
+
+            HttpEntity<String> entity = new HttpEntity<>(headers);
         ResponseEntity<Result<Direccion>> responseEntity = restTemplate.exchange(rutaBase + "/api/direccion/getbyid?idDireccion=" + idDireccion, 
                 HttpMethod.GET,
-                HttpEntity.EMPTY,
+                entity,
                 new ParameterizedTypeReference<Result<Direccion>>(){});
         if(responseEntity.getStatusCode().value() == 200){
             return responseEntity.getBody();
@@ -66,60 +101,108 @@ public class DireccionController {
         }
     }
     
-    @PutMapping("/update")
+    @PutMapping("/update/{idDireccion}")
     @ResponseBody
-    public Result<Direccion> update(@RequestBody Direccion direccion) {
-        RestTemplate restTemplate = new RestTemplate();
-        
-        HttpHeaders httpHeaders = new HttpHeaders();
-        httpHeaders.setContentType(MediaType.APPLICATION_JSON);
-        
-        HttpEntity<Direccion> requestEntity = new HttpEntity<>(direccion, httpHeaders);
-        
-        ResponseEntity<Result<Direccion>> responseEntity = restTemplate.exchange(rutaBase + "/api/direccion/" + direccion.getIdDireccion(), 
-                HttpMethod.PUT,
-                requestEntity,
-                new ParameterizedTypeReference<Result<Direccion>>(){}
-        );
-        
-        if(responseEntity.getStatusCode().value() == 200){
+    public Object update(@PathVariable int idDireccion,
+                         @RequestBody Map<String, Object> payload,
+                         HttpSession session) {
+
+        String token = (String) session.getAttribute("jwt_token");
+
+        if (token == null || token.isEmpty()) {
+            Result<Direccion> result = new Result<>();
+            result.correct = false;
+            result.errorMessage = "Sesión expirada";
+            return result;
+        }
+
+        try {
+            RestTemplate restTemplate = new RestTemplate();
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setBearerAuth(token);
+            headers.setContentType(MediaType.APPLICATION_JSON);
+
+            HttpEntity<Map<String, Object>> requestEntity = new HttpEntity<>(payload, headers);
+
+            ResponseEntity<Object> responseEntity = restTemplate.exchange(
+                    rutaBase + "/api/direccion/" + idDireccion,
+                    HttpMethod.PUT,
+                    requestEntity,
+                    Object.class
+            );
+
             return responseEntity.getBody();
-        } 
-        return null;
+
+        } catch (Exception ex) {
+            Result<Direccion> result = new Result<>();
+            result.correct = false;
+            result.errorMessage = ex.getMessage();
+            return result;
+        }
     }
-    
     @PostMapping("/add")
     @ResponseBody
-    public Result<Direccion> add(@RequestParam int idUsuario, @RequestBody Direccion direccion) {
-        RestTemplate restTemplate = new RestTemplate();
-        HttpHeaders httpHeaders = new HttpHeaders();
+    public Result<Direccion> add(@RequestParam int idUsuario, @RequestBody Map<String, Object> payload, HttpSession session) {
+        Result<Direccion> result = new Result<>();
         
-        httpHeaders.setContentType(MediaType.APPLICATION_JSON);
-        
-        HttpEntity<Direccion> requestEntity = new HttpEntity <>(direccion, httpHeaders);
-        
-        ResponseEntity<Result<Direccion>> responseEntity = restTemplate.exchange(rutaBase +"/api/direccion/" +idUsuario+ "/direccion", 
+        try {
+            RestTemplate restTemplate = new RestTemplate();
+            String token = (String) session.getAttribute("jwt_token");
+            System.out.println("Payload recibido: " + payload); 
+            if (token == null || token.isEmpty()) {
+                result.correct = false;
+                result.errorMessage = "Sesión expirada";
+                return result;
+            }
+            HttpHeaders headers = new HttpHeaders();
+                headers.setBearerAuth(token);
+                headers.setContentType(MediaType.APPLICATION_JSON);
+            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(payload, headers);
+            ResponseEntity<Result<Direccion>> responseEntity = restTemplate.exchange(rutaBase +"/api/direccion/" +idUsuario+ "/direccion", 
                 HttpMethod.POST,
-                requestEntity,
+                entity,
                 new ParameterizedTypeReference<Result<Direccion>>(){}
         );
-        
-        if(responseEntity.getStatusCode().value() == 200){
-            return responseEntity.getBody();
+
+            if (responseEntity.getBody() != null) {
+                return responseEntity.getBody();
+            }
+        } catch (Exception e) {
+            result.correct = false;
+            result.errorMessage = e.getMessage();
+            return result;
         }
-    return null;    
+
+        result.correct = false;
+        result.errorMessage = "Error desconocido al procesar la respuesta";
+        return result; 
     }
     @DeleteMapping("/delete/{idDireccion}")
     @ResponseBody
-    public Result<Direccion> delete(@PathVariable int idDireccion){
+    public Result<Direccion> delete(@PathVariable int idDireccion, HttpSession session){
         Result<Direccion> result = new Result<>();
-        RestTemplate restTemplate = new RestTemplate();
+        String token = (String) session.getAttribute("jwt_token");
+        
+        if (token == null || token.isEmpty()) {
+            result.correct = false;
+            result.errorMessage = "Sesión expirada";
+            return result;
+        }
+            RestTemplate restTemplate = new RestTemplate();
+            
+            HttpHeaders headers = new HttpHeaders();
+            headers.setBearerAuth(token);
+            headers.setContentType(MediaType.APPLICATION_JSON);
+
+            HttpEntity<String> entity = new HttpEntity<>(headers);
+
 
         try{
             ResponseEntity<Result<Direccion>> responseEntity = restTemplate.exchange(
                     rutaBase + "/api/direccion/" + idDireccion,
                     HttpMethod.DELETE,
-                    HttpEntity.EMPTY,
+                    entity,
                     new ParameterizedTypeReference<Result<Direccion>>() {}
             );
 
